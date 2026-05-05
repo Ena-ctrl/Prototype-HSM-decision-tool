@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VME–HSM Decision-Support Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,wght@0,300..700;1,300..400&display=swap" rel="stylesheet">
+<style>
+/* TOKENS */
+:root,[data-theme="light"]{
+  --color-bg:#f5f4f0;--color-surface:#f9f8f5;--color-surface-2:#fdfcfb;
+  --color-surface-offset:#ebe9e4;--color-divider:#dbd8d2;--color-border:rgba(30,28,22,.11);
+  --color-text:#1e1c16;--color-text-muted:#6a6960;--color-text-faint:#b0afa9;
+  --color-primary:#017a80;--color-primary-hover:#015e63;
+  --color-primary-highlight:rgba(1,122,128,.08);
+  --shadow-sm:0 1px 3px rgba(30,28,22,.06);
+  --shadow-md:0 4px 14px rgba(30,28,22,.08);
+  --radius-sm:.35rem;--radius-md:.5rem;--radius-lg:.75rem;--radius-xl:1rem;--radius-2xl:1.5rem;--radius-full:9999px;
+  --transition:160ms cubic-bezier(.16,1,.3,1);
+  --font-display:'Instrument Serif',Georgia,serif;
+  --font-body:'DM Sans','Helvetica Neue',sans-serif;
+  --text-xs:clamp(.75rem,.7rem + .25vw,.875rem);
+  --text-sm:clamp(.875rem,.8rem + .35vw,1rem);
+  --text-base:clamp(1rem,.95rem + .25vw,1.125rem);
+  --text-lg:clamp(1.125rem,1rem + .75vw,1.5rem);
+  --text-xl:clamp(1.5rem,1.2rem + 1.25vw,2.25rem);
+  --space-1:.25rem;--space-2:.5rem;--space-3:.75rem;--space-4:1rem;
+  --space-5:1.25rem;--space-6:1.5rem;--space-8:2rem;--space-10:2.5rem;
+  --space-12:3rem;--space-16:4rem;
+}
+[data-theme="dark"]{
+  --color-bg:#101214;--color-surface:#161a1e;--color-surface-2:#1c2128;
+  --color-surface-offset:#191e23;--color-divider:#242930;--color-border:rgba(200,210,220,.09);
+  --color-text:#d4d8e0;--color-text-muted:#717880;--color-text-faint:#424950;
+  --color-primary:#3da8b0;--color-primary-hover:#5cbec6;
+  --color-primary-highlight:rgba(61,168,176,.1);
+  --shadow-sm:0 1px 3px rgba(0,0,0,.28);
+  --shadow-md:0 4px 14px rgba(0,0,0,.38);
+}
+/* BASE */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;scroll-behavior:smooth}
+body{min-height:100dvh;font-family:var(--font-body);font-size:var(--text-base);color:var(--color-text);background:var(--color-bg);line-height:1.6}
+img,svg{display:block;max-width:100%}
+h1,h2,h3,h4{text-wrap:balance;line-height:1.2}
+p,li{text-wrap:pretty;max-width:68ch}
+button{cursor:pointer;background:none;border:none;font:inherit;color:inherit}
+a,button,[role="button"]{transition:color var(--transition),background var(--transition),box-shadow var(--transition),border-color var(--transition),opacity var(--transition)}
+:focus-visible{outline:2px solid var(--color-primary);outline-offset:3px;border-radius:var(--radius-sm)}
+/* LAYOUT */
+.container{max-width:1060px;margin-inline:auto;padding-inline:var(--space-5)}
+/* HEADER */
+.site-header{
+  position:sticky;top:0;z-index:100;
+  background:color-mix(in oklch,var(--color-bg) 88%,transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--color-border);
+  padding:var(--space-4) 0 0;
+}
+.header-inner{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-4);padding-bottom:var(--space-3)}
+.site-title{font-family:var(--font-display);font-size:var(--text-lg);color:var(--color-text);line-height:1}
+.site-sub{font-size:var(--text-xs);color:var(--color-text-faint);margin-top:2px}
+.theme-btn{
+  width:34px;height:34px;border-radius:var(--radius-full);
+  display:grid;place-items:center;color:var(--color-text-muted);
+  border:1px solid var(--color-border);flex-shrink:0;
+}
+.theme-btn:hover{color:var(--color-text);background:var(--color-surface-offset)}
+/* TABS */
+.tab-nav{display:flex;gap:var(--space-1);overflow-x:auto;scrollbar-width:none;margin-top:var(--space-1)}
+.tab-nav::-webkit-scrollbar{display:none}
+.tab-btn{
+  padding:var(--space-2) var(--space-5);border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  font-size:var(--text-xs);font-weight:600;color:var(--color-text-muted);letter-spacing:.04em;
+  border:1px solid transparent;border-bottom:none;white-space:nowrap;
+}
+.tab-btn:hover{color:var(--color-text);background:var(--color-surface-offset)}
+.tab-btn.active{
+  color:var(--color-primary);background:var(--color-surface);
+  border-color:var(--color-divider);position:relative;top:1px;
+}
+/* PANEL */
+.tab-panel{display:none;padding:var(--space-8) 0 var(--space-16)}
+.tab-panel.active{display:block}
+
+/* ── PROTOTYPE ── */
+.proto-header{margin-bottom:var(--space-8)}
+.proto-label{font-size:var(--text-xs);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--color-primary);margin-bottom:var(--space-2);display:block}
+.proto-title{font-family:var(--font-display);font-size:var(--text-xl);color:var(--color-text);margin-bottom:var(--space-2)}
+.proto-body{font-size:var(--text-sm);color:var(--color-text-muted)}
+
+.dt-wrapper{display:grid;grid-template-columns:1fr 300px;gap:var(--space-6);align-items:start}
+@media(max-width:800px){.dt-wrapper{grid-template-columns:1fr}}
+
+.dt-progress{margin-bottom:var(--space-5)}
+.dt-progress-label{font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:var(--space-2);display:flex;justify-content:space-between}
+.dt-progress-bar{height:3px;border-radius:var(--radius-full);background:var(--color-surface-offset);overflow:hidden}
+.dt-progress-fill{height:100%;border-radius:var(--radius-full);background:var(--color-primary);transition:width .5s cubic-bezier(.16,1,.3,1)}
+
+.dt-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);padding:var(--space-6) var(--space-7);box-shadow:var(--shadow-md)}
+.dt-step-num{font-size:var(--text-xs);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--color-primary);margin-bottom:var(--space-3)}
+.dt-question{font-family:var(--font-display);font-size:var(--text-lg);color:var(--color-text);margin-bottom:var(--space-4)}
+.dt-hint{font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:var(--space-4);padding:var(--space-3) var(--space-4);background:var(--color-surface-offset);border-radius:var(--radius-md);line-height:1.6;border-left:2px solid var(--color-primary)}
+
+.dt-options{display:grid;gap:var(--space-2)}
+.dt-option{
+  display:grid;grid-template-columns:32px 1fr;gap:var(--space-3);align-items:start;
+  padding:var(--space-4) var(--space-5);border-radius:var(--radius-lg);
+  border:1px solid var(--color-border);background:var(--color-surface-2);
+  text-align:left;transition:all var(--transition);
+}
+.dt-option:hover{border-color:var(--color-primary);background:var(--color-primary-highlight)}
+.dt-option-marker{
+  width:28px;height:28px;border-radius:var(--radius-md);
+  display:grid;place-items:center;border:1px solid var(--color-border);
+  font-size:var(--text-xs);font-weight:700;color:var(--color-text-muted);
+  background:var(--color-surface-offset);flex-shrink:0;margin-top:2px;
+}
+.dt-option-title{font-weight:600;font-size:var(--text-sm);color:var(--color-text)}
+.dt-option-desc{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:2px;line-height:1.5}
+
+.dt-back{margin-top:var(--space-4);font-size:var(--text-xs);color:var(--color-text-muted);display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);border:1px solid var(--color-border);width:max-content}
+.dt-back:hover{color:var(--color-text);background:var(--color-surface-offset)}
+
+/* PATH SIDEBAR */
+.dt-path{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);padding:var(--space-5);box-shadow:var(--shadow-sm)}
+.dt-path-title{font-size:var(--text-xs);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:var(--space-4)}
+.dt-path-step{display:flex;align-items:start;gap:var(--space-3);margin-bottom:var(--space-3)}
+.dt-path-dot{width:20px;height:20px;border-radius:var(--radius-full);display:grid;place-items:center;font-size:.6rem;font-weight:700;flex-shrink:0;margin-top:2px;background:var(--color-surface-offset);color:var(--color-text-faint);border:1px solid var(--color-border)}
+.dt-path-dot.done{background:var(--color-primary-highlight);color:var(--color-primary);border-color:var(--color-primary)}
+.dt-path-info{font-size:var(--text-xs);color:var(--color-text-muted)}
+.dt-path-info strong{color:var(--color-text);font-weight:600;display:block}
+
+/* RESULT */
+.dt-result{display:none}
+.dt-result.show{display:block}
+.dt-step{display:none}
+.dt-step.show{display:block}
+
+.result-tag{display:inline-flex;align-items:center;gap:var(--space-2);background:var(--color-primary-highlight);color:var(--color-primary);border-radius:var(--radius-full);padding:3px var(--space-4);font-size:var(--text-xs);font-weight:700;letter-spacing:.04em;margin-bottom:var(--space-3)}
+.result-headline{font-family:var(--font-display);font-size:var(--text-xl);color:var(--color-text);margin-bottom:var(--space-2)}
+.result-subtitle{font-size:var(--text-sm);color:var(--color-text-muted);margin-bottom:var(--space-5)}
+
+.result-algorithms{display:grid;gap:var(--space-3);margin-bottom:var(--space-5)}
+.algo-card{border-radius:var(--radius-lg);padding:var(--space-4) var(--space-5);border:1px solid var(--color-border);background:var(--color-surface-2)}
+.algo-card.primary-algo{border-color:var(--color-primary);background:var(--color-primary-highlight)}
+.algo-badge{font-size:var(--text-xs);font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:var(--radius-full);display:inline-block;margin-bottom:var(--space-2)}
+.algo-badge.primary{background:var(--color-primary);color:#fff}
+.algo-badge.secondary{background:var(--color-surface-offset);color:var(--color-text-muted)}
+.algo-name{font-weight:700;font-size:var(--text-sm);margin-bottom:var(--space-1)}
+.algo-notes{font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.6}
+.algo-meta{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-3)}
+.algo-tag{font-size:.65rem;padding:2px 8px;border-radius:var(--radius-full);font-weight:600;background:var(--color-surface-offset);color:var(--color-text-muted);border:1px solid var(--color-border)}
+
+.result-section{margin-top:var(--space-4)}
+.result-section-title{font-size:var(--text-xs);font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--color-text-muted);margin-bottom:var(--space-3)}
+.predictor-grid{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.predictor-pill{font-size:var(--text-xs);padding:var(--space-1) var(--space-3);border-radius:var(--radius-full);border:1px solid var(--color-border);background:var(--color-surface-offset);color:var(--color-text-muted)}
+.predictor-pill.key{background:var(--color-primary-highlight);color:var(--color-primary);border-color:var(--color-primary)}
+
+.dt-reset{margin-top:var(--space-6);padding:var(--space-3) var(--space-6);border-radius:var(--radius-full);border:1px solid var(--color-primary);color:var(--color-primary);font-weight:600;font-size:var(--text-sm);width:100%;transition:all var(--transition)}
+.dt-reset:hover{background:var(--color-primary);color:#fff}
+
+/* ── QUIZ ── */
+.quiz-intro{max-width:560px;margin-bottom:var(--space-8)}
+.quiz-wrap{max-width:700px}
+.quiz-progress{margin-bottom:var(--space-5)}
+.quiz-progress-label{display:flex;justify-content:space-between;font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:var(--space-2)}
+.quiz-bar{height:3px;border-radius:var(--radius-full);background:var(--color-surface-offset);overflow:hidden}
+.quiz-bar-fill{height:100%;border-radius:var(--radius-full);background:var(--color-primary);transition:width .4s cubic-bezier(.16,1,.3,1)}
+.quiz-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-2xl);padding:var(--space-8);box-shadow:var(--shadow-md)}
+.quiz-q-num{font-size:var(--text-xs);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--color-primary);margin-bottom:var(--space-3)}
+.quiz-question{font-family:var(--font-display);font-size:var(--text-lg);color:var(--color-text);margin-bottom:var(--space-6);line-height:1.4}
+.quiz-options{display:grid;gap:var(--space-2)}
+.quiz-option{display:grid;grid-template-columns:28px 1fr;gap:var(--space-4);align-items:center;padding:var(--space-4) var(--space-5);border-radius:var(--radius-lg);border:1px solid var(--color-border);background:var(--color-surface-2);text-align:left;font-size:var(--text-sm);transition:all var(--transition);cursor:pointer}
+.quiz-option:hover:not(:disabled){border-color:var(--color-primary);background:var(--color-primary-highlight)}
+.quiz-option:disabled{cursor:default}
+.quiz-option.correct{border-color:var(--color-primary) !important;background:var(--color-primary-highlight) !important}
+.quiz-option.wrong{border-color:var(--color-text-faint) !important;opacity:.55}
+.quiz-option.reveal{border-color:var(--color-primary) !important;background:var(--color-primary-highlight) !important;opacity:.75}
+.quiz-letter{width:28px;height:28px;border-radius:var(--radius-full);display:grid;place-items:center;background:var(--color-surface-offset);font-weight:700;font-size:var(--text-xs);border:1px solid var(--color-border);flex-shrink:0}
+.quiz-option.correct .quiz-letter{background:var(--color-primary);color:#fff;border-color:var(--color-primary)}
+.quiz-feedback{margin-top:var(--space-5);padding:var(--space-4);border-radius:var(--radius-lg);font-size:var(--text-sm);line-height:1.6;display:none;border-left:2px solid var(--color-primary);background:var(--color-primary-highlight)}
+.quiz-feedback.show{display:block}
+.quiz-next{margin-top:var(--space-5);padding:var(--space-3) var(--space-8);border-radius:var(--radius-full);background:var(--color-primary);color:#fff;font-weight:700;font-size:var(--text-sm);width:100%;display:none;transition:background var(--transition)}
+.quiz-next:hover{background:var(--color-primary-hover)}
+.quiz-next.show{display:block}
+.quiz-score{display:none;text-align:center;padding:var(--space-10) var(--space-6);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-2xl)}
+.quiz-score.show{display:block}
+.score-number{font-family:var(--font-display);font-size:clamp(2.5rem,5vw,4rem);color:var(--color-primary);margin:var(--space-4) 0 var(--space-2)}
+.score-msg{font-size:var(--text-sm);color:var(--color-text-muted);margin-bottom:var(--space-6)}
+.quiz-restart{padding:var(--space-3) var(--space-10);border-radius:var(--radius-full);background:var(--color-primary);color:#fff;font-weight:700;font-size:var(--text-sm);transition:background var(--transition)}
+.quiz-restart:hover{background:var(--color-primary-hover)}
+
+/* ── GLOSSARY ── */
+.glossary-controls{display:flex;gap:var(--space-3);flex-wrap:wrap;margin-bottom:var(--space-6);align-items:center}
+.search-wrap{position:relative;flex:1;min-width:200px}
+.search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-muted);pointer-events:none}
+.search-input{width:100%;padding:var(--space-3) var(--space-4) var(--space-3) 40px;border-radius:var(--radius-full);border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);font-family:var(--font-body);font-size:var(--text-sm);transition:border-color var(--transition)}
+.search-input:focus{outline:none;border-color:var(--color-primary)}
+
+.glossary-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:var(--space-4)}
+.glossary-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);padding:var(--space-5);box-shadow:var(--shadow-sm);transition:box-shadow var(--transition)}
+.glossary-card:hover{box-shadow:var(--shadow-md)}
+.glossary-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-3)}
+.glossary-abbr{font-size:var(--text-xs);font-weight:800;letter-spacing:.06em;padding:2px 10px;border-radius:var(--radius-full);background:var(--color-primary-highlight);color:var(--color-primary)}
+.glossary-term{font-weight:700;font-size:var(--text-sm);margin-bottom:var(--space-2);color:var(--color-text)}
+.glossary-easy{font-size:var(--text-sm);color:var(--color-text);margin-bottom:var(--space-3);padding:var(--space-3) var(--space-4);background:var(--color-surface-offset);border-radius:var(--radius-md);border-left:2px solid var(--color-primary);line-height:1.5}
+.glossary-def{font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.7;margin-top:var(--space-3)}
+.glossary-toggle{font-size:var(--text-xs);color:var(--color-primary);font-weight:600;display:flex;align-items:center;gap:4px;margin-top:var(--space-2);padding:0;transition:opacity var(--transition)}
+.glossary-toggle:hover{opacity:.75}
+.glossary-def-wrap{display:none}
+.glossary-def-wrap.open{display:block}
+.no-results{text-align:center;padding:var(--space-16);color:var(--color-text-muted);font-size:var(--text-sm)}
+
+/* SECTION HEADINGS */
+.section-heading{font-family:var(--font-display);font-size:var(--text-xl);color:var(--color-text);margin-bottom:var(--space-2)}
+.section-sub{font-size:var(--text-sm);color:var(--color-text-muted);margin-bottom:var(--space-6);max-width:60ch}
+
+/* FOOTER */
+footer{border-top:1px solid var(--color-divider);padding:var(--space-6) 0;font-size:var(--text-xs);color:var(--color-text-faint);text-align:center}
+
+@media(max-width:640px){
+  .dt-wrapper{grid-template-columns:1fr}
+  .glossary-grid{grid-template-columns:1fr}
+  .dt-card{padding:var(--space-5)}
+  .quiz-card{padding:var(--space-5)}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container">
+    <div class="header-inner">
+      <div>
+        <div class="site-title">VME–HSM Decision-Support Tool</div>
+        <div class="site-sub">MSc Capstone M7.2 · University of Gibraltar, 2026 · Chiara Haddenhorst</div>
+      </div>
+      <button class="theme-btn" data-theme-toggle aria-label="Switch theme">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+    <nav class="tab-nav" role="tablist">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="prototype">PROTOTYPE</button>
+      <button class="tab-btn" role="tab" data-tab="quiz">QUIZ</button>
+      <button class="tab-btn" role="tab" data-tab="glossary">GLOSSARY</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ── PROTOTYPE ── -->
+  <div class="tab-panel active" id="tab-prototype" role="tabpanel">
+    <div class="container">
+      <div class="proto-header">
+        <span class="proto-label">Prototype · Interactive Decision Framework</span>
+        <h1 class="proto-title">Which model is right for your VME data?</h1>
+        <p class="proto-body">Answer four short questions about your management objective, data type, sample size, and interpretability needs to receive a tailored HSM algorithm recommendation for Vulnerable Marine Ecosystems in the NE Atlantic.</p>
+      </div>
+
+      <div class="dt-wrapper">
+        <div>
+          <div class="dt-progress">
+            <div class="dt-progress-label">
+              <span id="prog-label">Step 1 of 4</span>
+              <span id="prog-pct">0%</span>
+            </div>
+            <div class="dt-progress-bar"><div class="dt-progress-fill" id="prog-fill" style="width:0%"></div></div>
+          </div>
+
+          <!-- STEP 1 -->
+          <div class="dt-step show" id="step-1">
+            <div class="dt-card">
+              <div class="dt-step-num">Step 1 of 4</div>
+              <div class="dt-question">What is your primary management objective?</div>
+              <div class="dt-hint">The objective shapes which metrics matter, how conservative your thresholds should be, and how you communicate results to stakeholders.</div>
+              <div class="dt-options">
+                <button class="dt-option" onclick="choose(1,'explore')">
+                  <span class="dt-option-marker">A</span>
+                  <div><div class="dt-option-title">Exploratory mapping</div><div class="dt-option-desc">Identify potential VME hotspots in data-poor regions; generate hypotheses for future survey design</div></div>
+                </button>
+                <button class="dt-option" onclick="choose(1,'protect')">
+                  <span class="dt-option-marker">B</span>
+                  <div><div class="dt-option-title">Precautionary protection</div><div class="dt-option-desc">Define strict spatial closures or MPA boundaries where the precautionary principle applies</div></div>
+                </button>
+                <button class="dt-option" onclick="choose(1,'prioritise')">
+                  <span class="dt-option-marker">C</span>
+                  <div><div class="dt-option-title">Spatial prioritisation</div><div class="dt-option-desc">Rank areas for conservation vs. use; balance ecological and socio-economic objectives in MSP</div></div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 2 -->
+          <div class="dt-step" id="step-2">
+            <div class="dt-card">
+              <div class="dt-step-num">Step 2 of 4</div>
+              <div class="dt-question">What kind of species occurrence data do you have?</div>
+              <div class="dt-hint">Presence-only data (e.g. ROV sightings, ICES VME database records) is far more common in deep-sea contexts than presence–absence data from systematic surveys.</div>
+              <div class="dt-options">
+                <button class="dt-option" onclick="choose(2,'po')">
+                  <span class="dt-option-marker">A</span>
+                  <div><div class="dt-option-title">Presence-only</div><div class="dt-option-desc">Only confirmed occurrence locations available (e.g. OBIS, GBIF, ICES VME records) — no confirmed absences</div></div>
+                </button>
+                <button class="dt-option" onclick="choose(2,'pa')">
+                  <span class="dt-option-marker">B</span>
+                  <div><div class="dt-option-title">Presence–absence</div><div class="dt-option-desc">Systematic survey data with both confirmed presences and confirmed absences from the same sampling effort</div></div>
+                </button>
+              </div>
+              <button class="dt-back" onclick="goBack(1)">← Back</button>
+            </div>
+          </div>
+
+          <!-- STEP 3 -->
+          <div class="dt-step" id="step-3">
+            <div class="dt-card">
+              <div class="dt-step-num">Step 3 of 4</div>
+              <div class="dt-question">How many unique occurrence records do you have?</div>
+              <div class="dt-hint">Deep-sea VME occurrence data are typically sparse. More complex methods require larger sample sizes to avoid overfitting.</div>
+              <div class="dt-options">
+                <button class="dt-option" onclick="choose(3,'small')">
+                  <span class="dt-option-marker">A</span>
+                  <div><div class="dt-option-title">Fewer than 30 unique records</div><div class="dt-option-desc">Very sparse — consider simple models only; validate carefully; interpret results with high caution</div></div>
+                </button>
+                <button class="dt-option" onclick="choose(3,'medium')">
+                  <span class="dt-option-marker">B</span>
+                  <div><div class="dt-option-title">30–100 unique records</div><div class="dt-option-desc">Moderate — a range of algorithms is feasible with careful regularisation and k-fold cross-validation</div></div>
+                </button>
+                <button class="dt-option" onclick="choose(3,'large')">
+                  <span class="dt-option-marker">C</span>
+                  <div><div class="dt-option-title">More than 100 unique records</div><div class="dt-option-desc">Good data density — machine-learning methods more defensible; ensemble approaches feasible</div></div>
+                </button>
+              </div>
+              <button class="dt-back" onclick="goBack(2)">← Back</button>
+            </div>
+          </div>
+
+          <!-- STEP 4 -->
+          <div class="dt-step" id="step-4">
+            <div class="dt-card">
+              <div class="dt-step-num">Step 4 of 4</div>
+              <div class="dt-question">How important is model interpretability to your audience?</div>
+              <div class="dt-hint">Interpretability refers to how easily stakeholders (regulators, fisheries managers, NGOs) can understand why the model predicts high suitability in certain areas.</div>
+              <div class="dt-options">
+                <button class="dt-option" onclick="choose(4,'high')">
+                  <span class="dt-option-marker">A</span>
+                  <div><div class="dt-option-title">High — results must be explainable</div><div class="dt-option-desc">Outputs presented directly to stakeholders or used in regulatory/legal contexts; transparency is paramount</div></div>
+                </button>
+                <button class="dt-option" onclick="choose(4,'moderate')">
+                  <span class="dt-option-marker">B</span>
+                  <div><div class="dt-option-title">Moderate — some complexity is acceptable</div><div class="dt-option-desc">Technical audience; partial dependence plots and effect summaries suffice</div></div>
+                </button>
+                <button class="dt-option" onclick="choose(4,'low')">
+                  <span class="dt-option-marker">C</span>
+                  <div><div class="dt-option-title">Low — maximise predictive performance</div><div class="dt-option-desc">Expert internal use only; black-box models acceptable</div></div>
+                </button>
+              </div>
+              <button class="dt-back" onclick="goBack(3)">← Back</button>
+            </div>
+          </div>
+
+          <!-- RESULT -->
+          <div class="dt-result" id="dt-result">
+            <div class="dt-card">
+              <div class="result-tag">Recommendation</div>
+              <div class="result-headline" id="result-headline">—</div>
+              <div class="result-subtitle" id="result-subtitle">—</div>
+              <div class="result-algorithms" id="result-algos"></div>
+              <div class="result-section">
+                <div class="result-section-title">Typical environmental predictors — NE Atlantic VMEs</div>
+                <div class="predictor-grid" id="result-predictors"></div>
+              </div>
+              <button class="dt-reset" onclick="resetTree()">Start again</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SIDEBAR -->
+        <div>
+          <div class="dt-path">
+            <div class="dt-path-title">Your choices</div>
+            <div class="dt-path-step"><div class="dt-path-dot" id="dot-1">1</div><div class="dt-path-info"><strong id="path-1">Objective not yet chosen</strong></div></div>
+            <div class="dt-path-step"><div class="dt-path-dot" id="dot-2">2</div><div class="dt-path-info"><strong id="path-2">Data type not yet chosen</strong></div></div>
+            <div class="dt-path-step"><div class="dt-path-dot" id="dot-3">3</div><div class="dt-path-info"><strong id="path-3">Sample size not yet chosen</strong></div></div>
+            <div class="dt-path-step"><div class="dt-path-dot" id="dot-4">4</div><div class="dt-path-info"><strong id="path-4">Interpretability not yet chosen</strong></div></div>
+          </div>
+          <div class="dt-path" style="margin-top:var(--space-4)">
+            <div class="dt-path-title">About this tool</div>
+            <p style="font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.7">
+              This is a conceptual prototype for the VME–HSM Decision Framework (MSc Capstone M7.2, University of Gibraltar, 2026). Recommendations will be refined using the PRISMA systematic review (WP1) and NE Atlantic pilot study results (WP3). Taxa: <em>Octocorallia</em> (Pennatulacea) &amp; <em>Hexactinellida</em>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── QUIZ ── -->
+  <div class="tab-panel" id="tab-quiz" role="tabpanel">
+    <div class="container">
+      <div class="quiz-intro">
+        <h2 class="section-heading">Quiz</h2>
+        <p class="section-sub">Five questions on VMEs, HSM, and Marine Spatial Planning — core concepts of this project.</p>
+      </div>
+      <div class="quiz-wrap">
+        <div id="quiz-main">
+          <div class="quiz-progress">
+            <div class="quiz-progress-label">
+              <span id="quiz-prog-label">Question 1 of 5</span>
+              <span id="quiz-prog-pct">0%</span>
+            </div>
+            <div class="quiz-bar"><div class="quiz-bar-fill" id="quiz-bar-fill" style="width:0%"></div></div>
+          </div>
+          <div class="quiz-card">
+            <div class="quiz-q-num" id="quiz-q-num">Question 1</div>
+            <div class="quiz-question" id="quiz-question">—</div>
+            <div class="quiz-options" id="quiz-options"></div>
+            <div class="quiz-feedback" id="quiz-feedback"></div>
+            <button class="quiz-next" id="quiz-next" onclick="nextQuestion()">Next question</button>
+          </div>
+        </div>
+        <div class="quiz-score" id="quiz-score">
+          <div class="score-number" id="score-num">—</div>
+          <div class="score-msg" id="score-msg">—</div>
+          <button class="quiz-restart" onclick="restartQuiz()">Try again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GLOSSARY ── -->
+  <div class="tab-panel" id="tab-glossary" role="tabpanel">
+    <div class="container">
+      <h2 class="section-heading">Glossary</h2>
+      <p class="section-sub">Core terms for the VME–HSM Decision Framework project. Click "Full definition" on any card to expand the scientific explanation.</p>
+      <div class="glossary-controls">
+        <div class="search-wrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input class="search-input" type="search" id="glossary-search" placeholder="Search terms…" aria-label="Search glossary" oninput="filterGlossary()">
+        </div>
+      </div>
+      <div class="glossary-grid" id="glossary-grid"></div>
+      <div class="no-results" id="no-results" style="display:none">No terms match your search.</div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    VME–HSM Decision-Support Tool — PROTOTYPE · MSc Marine Science &amp; Climate Change Capstone (M7.2), University of Gibraltar, 2026.
+    Supervisor: Dr Jaime Davies (UoG) · Partner: Prof Kerry Howell (University of Plymouth / PML).
+  </div>
+</footer>
+
+<script>
+/* THEME */
+(function(){
+  const btn = document.querySelector('[data-theme-toggle]');
+  const root = document.documentElement;
+  let t = root.getAttribute('data-theme') || 'dark';
+  function setT(v){t=v;root.setAttribute('data-theme',v);if(btn)btn.innerHTML=v==='dark'?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';}
+  setT(t);
+  if(btn) btn.addEventListener('click',()=>setT(t==='dark'?'light':'dark'));
+})();
+
+/* TABS */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-selected','false');});
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');btn.setAttribute('aria-selected','true');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+/* DECISION TREE */
+const choices={1:null,2:null,3:null,4:null};
+const choiceLabels={
+  1:{explore:'Exploratory mapping',protect:'Precautionary protection',prioritise:'Spatial prioritisation'},
+  2:{po:'Presence-only data',pa:'Presence–absence data'},
+  3:{small:'< 30 records',medium:'30–100 records',large:'> 100 records'},
+  4:{high:'High interpretability',moderate:'Moderate interpretability',low:'Low / performance focus'}
+};
+
+function choose(step,val){
+  choices[step]=val;
+  document.getElementById('path-'+step).textContent=choiceLabels[step][val];
+  document.getElementById('dot-'+step).classList.add('done');
+  if(step<4){showStep(step+1);updateProgress(step+1);}
+  else{showResult();updateProgress(5);}
+}
+function goBack(toStep){
+  choices[toStep+1]=null;
+  document.getElementById('path-'+(toStep+1)).textContent=['','Objective','Data type','Sample size','Interpretability'][toStep+1]+' not yet chosen';
+  document.getElementById('dot-'+(toStep+1)).classList.remove('done');
+  showStep(toStep);updateProgress(toStep);
+}
+function showStep(n){
+  document.querySelectorAll('.dt-step').forEach(s=>s.classList.remove('show'));
+  document.getElementById('dt-result').classList.remove('show');
+  if(n<=4)document.getElementById('step-'+n).classList.add('show');
+}
+function updateProgress(step){
+  const pct=Math.round(((step-1)/4)*100);
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-pct').textContent=pct+'%';
+  document.getElementById('prog-label').textContent=step<=4?'Step '+step+' of 4':'Complete';
+}
+
+function showResult(){
+  document.querySelectorAll('.dt-step').forEach(s=>s.classList.remove('show'));
+  document.getElementById('dt-result').classList.add('show');
+  const obj=choices[1],data=choices[2],n=choices[3],interp=choices[4];
+
+  const headlines={explore:'Suitable for exploratory VME distribution mapping',protect:'Configured for precautionary protection use',prioritise:'Optimised for spatial prioritisation and MSP input'};
+  document.getElementById('result-headline').textContent=headlines[obj];
+  const subs={explore:'Focus on identifying candidate VME hotspots and generating survey hypotheses.',protect:'Prioritise conservative thresholds and high-suitability area identification.',prioritise:'Outputs feed into multi-criteria spatial planning alongside fishing pressure, MPA layers, and socio-economic data.'};
+  document.getElementById('result-subtitle').textContent=subs[obj];
+
+  let algos=[];
+  if(data==='po'){
+    if(n==='small'){algos=[{primary:true,name:'MaxEnt (regularised)',badge:'Primary',notes:'Use high regularisation multiplier (β ≥ 2) with linear/product features only. Limit predictors to ≤ 5. Report response curves.',tags:['Presence-only','Small n safe','Interpretable']},{primary:false,name:'Bioclim / domain envelope',badge:'Alternative',notes:'Very simple envelope model appropriate as a baseline or for visual exploration with very few records.',tags:['Presence-only','Very simple','Exploratory only']}];}
+    else if(n==='medium'){algos=[{primary:true,name:'MaxEnt (L/P/H features)',badge:'Primary',notes:'Use default or moderate regularisation. Include response curves and variable importance. Cross-validate with k = 5 spatial blocks.',tags:['Presence-only','Interpretable','Standard VME practice']},{primary:false,name:'BRT with target-group background',badge:'Alternative',notes:'Possible with careful background point selection from target-group survey effort. Validate using Boyce Index.',tags:['Pseudo-absence','Moderate complexity']}];}
+    else{algos=[{primary:true,name:'MaxEnt + BRT ensemble',badge:'Primary',notes:'Ensemble of MaxEnt and BRT with target-group background reduces model uncertainty. Report ensemble SD as an uncertainty layer.',tags:['Presence-only','High performance','Uncertainty mapped']},{primary:false,name:'Random Forest (pseudo-absences)',badge:'Alternative',notes:'With a large dataset, RF with carefully selected background points is powerful. Interpret using partial dependence plots.',tags:['Pseudo-absence','High performance','Expert use']}];}
+  } else {
+    if(n==='small'){algos=[{primary:true,name:'GLM (logistic regression)',badge:'Primary',notes:'Binary GLM with a maximum of 3–4 carefully selected, non-collinear predictors. Report coefficients and partial plots. LASSO regularisation optional.',tags:['Presence–absence','Highly interpretable','Stakeholder-friendly']},{primary:false,name:'GAM (2–3 smooth terms)',badge:'Alternative',notes:'Generalised additive model with carefully restricted degrees of freedom. More flexible than GLM but still interpretable.',tags:['Presence–absence','Interpretable','Non-linear']}];}
+    else if(n==='medium'){algos=[{primary:true,name:'GAM or GLM with cross-validation',badge:'Primary',notes:'Flexible enough for non-linear habitat gradients; interpretable for stakeholders. Use 5-fold spatial block CV. Report partial response curves.',tags:['Presence–absence','Interpretable','Validated']},{primary:false,name:'BRT (gbm package in R)',badge:'Consider',notes:'With ≥ 30 records, BRT becomes feasible. Captures interactions. Use gbm.step() for auto-tuning. Report relative influence of predictors.',tags:['Presence–absence','Good performance','Partial plots needed']}];}
+    else{algos=[{primary:true,name:'Ensemble (GLM + GAM + BRT + RF)',badge:'Primary',notes:'Ensemble models reduce individual algorithm bias. Use biomd2 in R. Report ensemble suitability mean and standard deviation.',tags:['Presence–absence','Highest performance','Uncertainty quantified']},{primary:false,name:'Random Forest',badge:'High performance',notes:'With > 100 records, RF is fully defensible. Report permutation importance and partial dependence plots. 5-fold spatial block CV recommended.',tags:['Presence–absence','High performance','Complex']}];}
+  }
+  if(interp==='high')algos.forEach(a=>a.notes+=' Note: prepare variable importance table and response curve figures for stakeholder communication.');
+
+  document.getElementById('result-algos').innerHTML=algos.map(a=>`
+    <div class="algo-card ${a.primary?'primary-algo':''}">
+      <div class="algo-badge ${a.primary?'primary':'secondary'}">${a.badge}</div>
+      <div class="algo-name">${a.name}</div>
+      <div class="algo-notes">${a.notes}</div>
+      <div class="algo-meta">${a.tags.map(t=>`<span class="algo-tag">${t}</span>`).join('')}</div>
+    </div>`).join('');
+
+  const keyPreds=['Depth (GEBCO)','Slope','Rugosity','BPI'];
+  const secPreds=['Bottom temperature (BIO-ORACLE v3)','Salinity','Dissolved oxygen','Aragonite saturation','Chlorophyll-a flux','POC flux','Current speed'];
+  document.getElementById('result-predictors').innerHTML=keyPreds.map(p=>`<span class="predictor-pill key">${p}</span>`).join('')+secPreds.map(p=>`<span class="predictor-pill">${p}</span>`).join('');
+}
+
+function resetTree(){
+  for(let i=1;i<=4;i++){choices[i]=null;document.getElementById('path-'+i).textContent=['','Objective','Data type','Sample size','Interpretability'][i]+' not yet chosen';document.getElementById('dot-'+i).classList.remove('done');}
+  showStep(1);updateProgress(1);
+}
+
+/* QUIZ DATA — Questions 1, 4, 6, 8, 10 from original set */
+const quizData=[
+  {q:'What does the acronym VME stand for in the context of deep-sea conservation?',opts:['Varied Marine Ecosystem','Vulnerable Marine Ecosystem','Validated Modelling Environment','Virtual Marine Experiment'],correct:1,expl:'<strong>Vulnerable Marine Ecosystems (VMEs)</strong> are deep-sea habitats (e.g. cold-water coral reefs, glass sponge grounds) identified as fragile, ecologically important, and highly sensitive to physical disturbance under FAO and UNGA criteria.'},
+  {q:'In the NE Atlantic pilot study, which two VME indicator taxa groups are being modelled?',opts:['Echinodermata and Cephalopoda','Octocorallia and Hexactinellida','Holothuroidea and Bivalvia','Polychaeta and Crustacea'],correct:1,expl:'<strong>Octocorallia</strong> (sea pens, Pennatulacea) and <strong>Hexactinellida</strong> (glass sponges) are the two VME indicator taxa groups chosen for the NE Atlantic pilot study (WP3), using GEBCO bathymetry and BIO-ORACLE v3 environmental predictors.'},
+  {q:'Which of the following predictors is typically most important in deep-sea VME habitat suitability models?',opts:['Sea surface temperature','Bathymetry (depth)','Annual precipitation','Sediment grain size at the surface'],correct:1,expl:'<strong>Bathymetry (depth)</strong> is the most fundamental predictor in deep-sea HSMs — it controls pressure, temperature, water-mass structure, and food supply. Terrain derivatives (slope, rugosity) are also primary.'},
+  {q:'In Marine Spatial Planning (MSP), what is the role of a habitat suitability model output?',opts:['To provide legally binding species distribution maps','To serve as one evidence layer informing spatial decisions, alongside socio-economic and legal factors','To replace all existing ecological survey requirements','To define exact VME boundaries with certainty'],correct:1,expl:'<strong>HSM outputs are one evidence layer</strong> among many in MSP — they must be combined with other spatial data (fishing effort, existing MPAs, economic uses) and interpreted in the context of uncertainty. They do not provide certainty or legally binding boundaries without additional validation.'},
+  {q:'Which statement best describes the core aim of the VME–HSM Decision Framework project?',opts:['To develop the most accurate possible deep-sea habitat model','To create a practitioner-oriented tool that guides HSM model selection and configuration based on management objectives, lowering the technical barrier to use in MSP','To demonstrate that machine-learning models always outperform GLMs for VME prediction','To map all VMEs in the North-East Atlantic comprehensively within the project timeline'],correct:1,expl:'The project aim is explicitly about <strong>accessibility and decision-support</strong> — not maximum accuracy per se. It builds a framework helping practitioners choose and configure appropriate models for their specific objectives, without needing deep statistical expertise.'}
+];
+
+let qIdx=0,score=0,answered=false;
+
+function renderQuestion(){
+  const q=quizData[qIdx];
+  document.getElementById('quiz-q-num').textContent='Question '+(qIdx+1);
+  document.getElementById('quiz-question').textContent=q.q;
+  const letters=['A','B','C','D'];
+  document.getElementById('quiz-options').innerHTML=q.opts.map((opt,i)=>`
+    <button class="quiz-option" onclick="answerQ(${i})" id="opt-${i}">
+      <span class="quiz-letter">${letters[i]}</span>
+      <span>${opt}</span>
+    </button>`).join('');
+  document.getElementById('quiz-feedback').className='quiz-feedback';
+  document.getElementById('quiz-feedback').innerHTML='';
+  document.getElementById('quiz-next').classList.remove('show');
+  const pct=Math.round((qIdx/quizData.length)*100);
+  document.getElementById('quiz-bar-fill').style.width=pct+'%';
+  document.getElementById('quiz-prog-pct').textContent=pct+'%';
+  document.getElementById('quiz-prog-label').textContent='Question '+(qIdx+1)+' of '+quizData.length;
+  answered=false;
+}
+
+function answerQ(chosen){
+  if(answered)return;
+  answered=true;
+  const q=quizData[qIdx];
+  const opts=document.querySelectorAll('.quiz-option');
+  opts.forEach(o=>o.disabled=true);
+  const correct=chosen===q.correct;
+  if(correct)score++;
+  opts[chosen].classList.add(correct?'correct':'wrong');
+  if(!correct)opts[q.correct].classList.add('reveal');
+  const fb=document.getElementById('quiz-feedback');
+  fb.className='quiz-feedback show';
+  fb.innerHTML=(correct?'Correct. ':'Incorrect. ')+q.expl;
+  document.getElementById('quiz-next').classList.add('show');
+  document.getElementById('quiz-next').textContent=qIdx<quizData.length-1?'Next question':'See my score';
+}
+
+function nextQuestion(){
+  qIdx++;
+  if(qIdx<quizData.length){renderQuestion();}
+  else{showScore();}
+}
+
+function showScore(){
+  document.getElementById('quiz-main').style.display='none';
+  const sc=document.getElementById('quiz-score');
+  sc.classList.add('show');
+  document.getElementById('score-num').textContent=score+' / '+quizData.length;
+  const pct=Math.round((score/quizData.length)*100);
+  document.getElementById('score-msg').textContent=pct>=80?'Strong result — solid understanding of the core concepts.':pct>=60?'Good effort — review the glossary to consolidate a few areas.':'Keep going. Use the Glossary tab to build your knowledge.';
+}
+
+function restartQuiz(){
+  qIdx=0;score=0;answered=false;
+  document.getElementById('quiz-main').style.display='block';
+  document.getElementById('quiz-score').classList.remove('show');
+  renderQuestion();
+}
+
+renderQuestion();
+
+/* GLOSSARY — BASICS + project direct linked basics only */
+const glossaryData=[
+  {abbr:'HSM / SDM',term:'Habitat / Species Distribution Model',easy:'A model predicting where a species or habitat is likely to occur based on environmental conditions.',def:'Statistical model relating species occurrence records to environmental predictors (e.g. depth, temperature, terrain) to generate a continuous suitability map. Can use presence-only or presence–absence data depending on algorithm family. Outputs are typically a raster surface of relative suitability scores.'},
+  {abbr:'VME',term:'Vulnerable Marine Ecosystem',easy:'A deep-sea habitat that is structurally complex, ecologically important, and highly sensitive to physical disturbance.',def:'Deep-sea habitats identified under FAO/UNGA criteria (Resolution 61/105) as likely to occur based on indicator taxa. Characterised by uniqueness, functional significance, fragility, structural complexity, and slow recovery following physical disturbance (e.g. bottom trawling). Regulatory concept central to this project.'},
+  {abbr:'MSP',term:'Marine Spatial Planning',easy:'Planning who can do what, where, and when in the sea — balancing conservation and human uses.',def:'Evidence-based, public process of analysing and allocating the spatial and temporal distribution of human activities in marine areas to achieve ecological, economic, and social objectives. HSM outputs serve as one evidence layer within MSP alongside socio-economic and legal data.'},
+  {abbr:'—',term:'Hexactinellida (glass sponges)',easy:'Deep-sea sponges with a delicate glass-like silica skeleton — slow-growing and among the most fragile of VME taxa.',def:'Class of sponges (Phylum Porifera) with skeletons composed of siliceous spicules. VME indicator taxa in the NE Atlantic include genera Pheronema and Rossella. Provide structural habitat for other organisms; extremely sensitive to physical disturbance; recovery timescales of decades. One of two focal taxa in WP3 of this project.'},
+  {abbr:'—',term:'Octocorallia / Pennatulacea (sea pens)',easy:'Colonial soft corals anchored in soft sediment, shaped like feathers — important VME indicators in the NE Atlantic.',def:'Order of colonial soft corals (Class Octocorallia, Phylum Cnidaria) living upright in soft sediment. VME indicator genera include Pennatula and Anthoptilum. Provide structural habitat; filter feeders sensitive to turbidity and bottom disturbance. Second focal taxon group in WP3 of this project.'},
+  {abbr:'—',term:'GEBCO',easy:'The main global seafloor depth dataset used to derive bathymetry and terrain predictors for deep-sea HSMs.',def:'General Bathymetric Chart of the Oceans — a 15 arc-second resolution global bathymetric grid produced by GEBCO/IHO. Primary source for depth and terrain derivatives (slope, rugosity, bathymetric position index) used as predictors in this project\'s NE Atlantic pilot study (WP3).'},
+  {abbr:'—',term:'BIO-ORACLE v3',easy:'A global environmental database providing ocean conditions at multiple depths — the standard predictor source for marine SDMs.',def:'Gridded dataset of present and projected ocean conditions (temperature, salinity, dissolved oxygen, chlorophyll-a, particulate organic carbon, current velocity) at multiple depths including the seafloor. Version 3 (2024) integrates CMIP6 model outputs. Standard predictor source for marine habitat suitability models, including this project.'},
+  {abbr:'—',term:'Presence-only data',easy:'Occurrence records showing only where a species was found — no confirmed absences available.',def:'Occurrence dataset containing only confirmed presence locations, without confirmed absence records. The majority of deep-sea VME databases (OBIS, GBIF, ICES VME database) are presence-only. Requires dedicated algorithms such as MaxEnt or pseudo-absence generation strategies for use in HSMs.'},
+  {abbr:'TSS / AUC',term:'Model validation metrics (TSS, AUC, Boyce Index)',easy:'Scores that tell you how well an HSM correctly predicts where species are present or absent.',def:'TSS (True Skill Statistic) = Sensitivity + Specificity − 1; ranges −1 to +1; values > 0.4 acceptable. AUC (Area Under ROC Curve) assesses threshold-independent discrimination; values > 0.7 generally acceptable. Continuous Boyce Index (CBI): preferred for presence-only models; ranges −1 to +1; values > 0.5 considered good.'},
+  {abbr:'—',term:'Precautionary principle',easy:'When data are uncertain, err on the side of caution — assume VMEs may be present until proven otherwise.',def:'Environmental management principle (Rio Declaration, Principle 15) stating that lack of scientific certainty shall not be used as a reason for postponing cost-effective measures to prevent environmental degradation. Central to the FAO VME framework and directly relevant to how conservative HSM thresholds are set in this project.'},
+];
+
+function renderGlossary(data){
+  const grid=document.getElementById('glossary-grid');
+  if(data.length===0){grid.innerHTML='';document.getElementById('no-results').style.display='block';return;}
+  document.getElementById('no-results').style.display='none';
+  grid.innerHTML=data.map((item,i)=>`
+    <div class="glossary-card">
+      <div class="glossary-card-top">
+        ${item.abbr!=='—'?`<span class="glossary-abbr">${item.abbr}</span>`:'<span></span>'}
+      </div>
+      <div class="glossary-term">${item.term}</div>
+      <div class="glossary-easy">${item.easy}</div>
+      <button class="glossary-toggle" onclick="toggleDef(${i})">
+        <svg id="arrow-${i}" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transition:transform .2s"><path d="M6 9l6 6 6-6"/></svg>
+        Full definition
+      </button>
+      <div class="glossary-def-wrap" id="def-${i}">
+        <div class="glossary-def">${item.def}</div>
+      </div>
+    </div>`).join('');
+}
+
+function toggleDef(i){
+  const el=document.getElementById('def-'+i);
+  const arr=document.getElementById('arrow-'+i);
+  el.classList.toggle('open');
+  arr.style.transform=el.classList.contains('open')?'rotate(180deg)':'';
+}
+
+function filterGlossary(){
+  const q=document.getElementById('glossary-search').value.toLowerCase();
+  const filtered=glossaryData.filter(item=>!q||item.term.toLowerCase().includes(q)||item.easy.toLowerCase().includes(q)||(item.abbr&&item.abbr.toLowerCase().includes(q))||item.def.toLowerCase().includes(q));
+  renderGlossary(filtered);
+}
+
+renderGlossary(glossaryData);
+</script>
+</body>
+</html>
